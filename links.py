@@ -1,99 +1,89 @@
-#Brian Ward
-#98110098
-#Python program to scrape data from a website, http://mlg.ucd.ie/courses/assign2.htm
+"""List hyperlinks and their text from one HTML page."""
 
-#import the necessary library###################################################################
-import urllib
-import sys
-from sgmllib import SGMLParser
+import argparse
+from html.parser import HTMLParser
+from http.client import HTTPException
+import json
+from urllib.error import URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
 
-#take in the URL
-#the variables we will use later
-#check that there was a command line argument
-
-if len(sys.argv) < 2:
-    print ("A user-specified argument is required")
-    sys.exit(1)
-    
-#the file is read in from the command line
-
-url = sys.argv[1]
-
-#check that the url is http://mlg.ucd.ie/courses/assign2.html   
-
-print "Downloading page from URL", (url)
-
-#access the web page############################################################################
-#exception handling if the url is incorrect or/unavailable
-
-try:
-#open the connection
-    f = urllib.urlopen(url)
-except IOError:
-    print ("the web page you specified is invalid")
-    sys.exit(1)
-else:
-#now we need to access the url and download the page
-#download the content into a variable called page
-    page = f.read()
-#close connection
-    f.close() 
-#test that the page was read in
-#print page
-
-#parse page information read in###################################################
-#create a Custom parser class from http://www.boddie.org.uk/python/HTML.html
-class CustomParser(SGMLParser):
-    def __init__(self):
-        SGMLParser.__init__(self)
-        self.data = ""
-        #instantiate an array of hyperlinks
-        self.hyperlinks = []
-        self.descriptions = []
-        self.inside_a_element = 0
-
-    def handle_data(self, data):  
-        #"Handle the textual 'data'."
-        if self.inside_a_element:
-            #add the text to the array
-            self.descriptions.append(data) 
-         
-    def start_a(self, attributes):
-# take each hyperlink and add it to the array, set the text within
-        for name, value in attributes:
-            if name == "href":
-                self.hyperlinks.append(value)
-                self.inside_a_element = 1
-                       
-    def end_a(self):
-        # "Record the end of a hyperlink."
-        self.inside_a_element = 0
-#"Finished link tag"
-        
-    def get_descriptions(self):
-        #"Return a list of descriptions."
-        return self.descriptions
-    
-    def get_links(self):
-#"Return a list of hyperlinks."
-        return self.hyperlinks
-
-#create an instance of the custom parser##############################
-parser =CustomParser()
-#feed the page content to the parser
-parser.feed(page)
-
-#print out our results to test our class
-#print parser.get_links()
-#print parser.get_descriptions()
-
-#get the size of the array
-size = len(parser.get_descriptions())
-#print size
-#iterate through both arrays printing our the required results
-for x in range(0,size):
-    print "URL of " , parser.get_descriptions()[x], " is ", parser.get_links()[x]
+MAX_BYTES = 2 * 1024 * 1024
 
 
+def is_web_url(url):
+    parts = urlsplit(url)
+    return parts.scheme in {"http", "https"} and bool(parts.hostname)
 
 
+class HttpRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_web_url(newurl):
+            raise URLError("redirect must use HTTP or HTTPS")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class LinkParser(HTMLParser):
+    def __init__(self, base_url):
+        super().__init__()
+        self.base_url = base_url
+        self.links = []
+        self.href = None
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.handle_endtag("a")
+            self.href = dict(attrs).get("href")
+
+    def handle_data(self, data):
+        if self.href is not None:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag != "a" or self.href is None:
+            return
+        try:
+            url = urljoin(self.base_url, self.href)
+            if is_web_url(url):
+                self.links.append({"url": url, "text": " ".join("".join(self.parts).split())})
+        except ValueError:
+            pass
+        self.href = None
+        self.parts.clear()
+
+
+def parse_links(html, base_url):
+    parser = LinkParser(base_url)
+    parser.feed(html)
+    parser.close()
+    parser.handle_endtag("a")
+    return parser.links
+
+
+def download(url):
+    if not is_web_url(url):
+        raise ValueError("URL must use HTTP or HTTPS")
+    with build_opener(HttpRedirects()).open(url, timeout=10) as response:
+        if response.headers.get_content_type() not in {"text/html", "application/xhtml+xml"}:
+            raise ValueError("response is not HTML")
+        content = response.read(MAX_BYTES + 1)
+        if len(content) > MAX_BYTES:
+            raise ValueError("HTML exceeds the 2 MiB limit")
+        html = content.decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+        return parse_links(html, response.geturl())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url")
+    args = parser.parse_args()
+    try:
+        for link in download(args.url):
+            print(json.dumps(link))
+    except (OSError, ValueError, LookupError, HTTPException) as error:
+        parser.exit(1, f"links: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

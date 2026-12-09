@@ -1,52 +1,31 @@
-//============================================================================
-// Name        : program19.cpp
-// Author      : Brian G Ward
-// Date	       : 9 Apr 2011 
-// Description : 
-//============================================================================
-#include <iostream>
+#include "schedule.h"
+
+#include <exception>
 #include <fstream>
-using namespace std;
-#include "Schedule.h"
+#include <iostream>
 
-int main() {
+int main(int argc, char* argv[]) {
+    if (argc != 2) {
+        std::cerr << "Usage: " << argv[0] << " JOBS_FILE\n";
+        return 1;
+    }
 
-	const int numCrews = 3;
-	int numJobs;
-	int i;
-	MaintenanceList mlist();
-	Crew crewlist[numCrews];
-	Job job;
-	fstream str("jobs.list", ios::in);
+    std::ifstream input(argv[1]);
+    if (!input) {
+        std::cerr << "Cannot open jobs file\n";
+        return 1;
+    }
 
-	for (i = 0; i < numCrews; i++) {
-		Crew(crewlist[i], i + 1, 100 * (i + 1));
-	}
-
-	numJobs = 0;
-	while (job.jobRead(str) != -1) {
-		numJobs++;
-		mlist.maintenanceListAddJob(job);
-	}
-
-	for (i = 0; i < numJobs; i++) {
-
-		job = mlist.maintenanceListJobNumber(i);
-
-		Crew crew = crew.jobFindCrewForJob(job, crewlist, numCrews);
-
-		crew.crewAddtoSchedule(job);
-	}
-
-	for (i = 0; i < numCrews; i++) {
-		cout << "Crew " << i << "\n";
-		//schedulePrintOut(crewSchedule(crewlist[i]));
-		crewlist[i].Schedule.schedulePrintOut(crewlist[i]);
-
-
-		//schedulePrintOut (crewlist[i].schedule);
-		//schedule input, cant be called alone
-
-	}
-
+    try {
+        for (const auto& crew : scheduleJobs(input)) {
+            std::cout << "Crew " << crew.level << '\n';
+            for (const auto& [job, start] : crew.assignments) {
+                std::cout << "[Start= " << start << ", End= " << start + job.duration
+                          << ", Level= " << job.level << ", Id= " << job.aircraft << "]\n";
+            }
+        }
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
 }
