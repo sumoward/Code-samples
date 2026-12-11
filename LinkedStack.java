@@ -1,74 +1,56 @@
-public class LinkedStack {
-	public class Node {
-		Object element;
-		Node next;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.NoSuchElementException;
 
-		public Node(Object element) {
-			this.element = element;
-		}
+public final class LinkedStack<E> implements Stack<E> {
+    private static final class Node<E> {
+        private final E element;
+        private final Node<E> next;
 
-		public String toString() {
-			return element.toString();
-		}
-	}
+        private Node(E element, Node<E> next) {
+            this.element = element;
+            this.next = next;
+        }
+    }
 
-	int size;
-	Node top;
+    private int size;
+    private Node<E> head;
 
-	public LinkedStack() {
-		top = null;
-		size = 0;
-	}
+    @Override
+    public void push(E element) {
+        head = new Node<>(element, head);
+        size++;
+    }
 
-	public void push(Object o){
-		
-		
-		Node node = new Node(o);
-		node.next = top;
-		top = node;
-		size++;
-	}
+    @Override
+    public E pop() {
+        E element = top();
+        head = head.next;
+        size--;
+        return element;
+    }
 
-	public Object pop() throws ListEmptyException {
+    @Override
+    public E top() {
+        if (head == null) {
+            throw new NoSuchElementException("stack is empty");
+        }
+        return head.element;
+    }
 
-		if (top == null)
-			throw new ListEmptyException();
+    @Override
+    public int size() {
+        return size;
+    }
 
-		// hold the element
-		Object holder = top.element;
-		// set the tyop to null
-		top.element = null;
-		// set the new top
-		top = top.next;
-		// decrement the
-		size--;
-		return holder;
-	}
-
-	public Object top() throws ListEmptyException{
-		if (top == null)
-			throw new ListEmptyException();
-		return top.element;
-	}
-
-	public int size() {
-		return size;
-	}
-
-	public boolean isEmpty() {
-
-		return size == 0;
-	}
-
-	// state visualisation
-	public String toString() {
-		String output = "";
-		Node node = top;
-		while (node != null) {
-			output = node.element.toString() + " " + output;
-			node = node.next;
-		}
-
-		return "" + size + "\t" + output;
-	}
+    @Override
+    public String toString() {
+        List<E> elements = new ArrayList<>(size);
+        for (Node<E> node = head; node != null; node = node.next) {
+            elements.add(node.element);
+        }
+        Collections.reverse(elements);
+        return elements.toString();
+    }
 }
