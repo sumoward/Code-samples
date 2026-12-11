@@ -38,7 +38,7 @@ def main():
     parser.add_argument("input", help="headerless UTF-8 CSV file")
     args = parser.parse_args()
     try:
-        with open(args.input, encoding="utf-8", newline="") as source:
+        with open(args.input, encoding="utf-8-sig", newline="") as source:
             normalize_csv(source, sys.stdout)
     except (OSError, ValueError, csv.Error) as error:
         parser.exit(1, f"zeromean: {error}\n")

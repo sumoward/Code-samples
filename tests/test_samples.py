@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -49,6 +50,19 @@ class PythonSamplesTest(unittest.TestCase):
     def test_invalid_numeric_input(self):
         with self.assertRaisesRegex(ValueError, "line 2"):
             normalize_csv(io.StringIO("3,4\nNaN,1\n"), io.StringIO())
+
+    def test_normalization_cli_accepts_utf8_bom(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "data.csv"
+            source.write_text("1,2\n", encoding="utf-8-sig")
+            result = subprocess.run(
+                [sys.executable, ROOT / "zeromean.py", source],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "-1.0,1.0\n")
 
 
 class NativeSamplesTest(unittest.TestCase):
