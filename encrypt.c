@@ -1,6 +1,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 static int letter_base(int character)
 {
     if (character >= 'A' && character <= 'Z') {
@@ -31,6 +36,14 @@ int main(int argc, char *argv[])
             return 1;
         }
     }
+
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
+        _setmode(_fileno(stdout), _O_BINARY) == -1) {
+        perror("Could not set binary stream mode");
+        return 1;
+    }
+#endif
 
     size_t key_index = 0;
     int character;
