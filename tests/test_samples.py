@@ -1,3 +1,4 @@
+from email.message import Message
 import io
 from pathlib import Path
 import re
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from links import download, parse_links
 from zeromean import normalize_csv, normalize_row
@@ -36,6 +38,26 @@ class PythonSamplesTest(unittest.TestCase):
     def test_download_rejects_local_files(self):
         with self.assertRaisesRegex(ValueError, "HTTP or HTTPS"):
             download("file:///etc/hosts")
+
+    def test_download_uses_http_charset_then_html_meta_then_utf8(self):
+        url = "https://example.com/"
+        for content_type, meta, encoding in [
+            ("text/html", '<meta charset="windows-1252">', "windows-1252"),
+            (
+                "text/html",
+                '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">',
+                "windows-1252",
+            ),
+            ("text/html; charset=utf-8", '<meta charset="windows-1252">', "utf-8"),
+            ("text/html", '<meta charset="unknown">', "utf-8"),
+        ]:
+            with self.subTest(content_type=content_type, meta=meta), patch("links.build_opener") as build:
+                response = build.return_value.open.return_value.__enter__.return_value
+                response.headers = Message()
+                response.headers["Content-Type"] = content_type
+                response.read.return_value = (meta + '<a href="/tea">Café</a>').encode(encoding)
+                response.geturl.return_value = url
+                self.assertEqual(download(url), [{"url": url + "tea", "text": "Café"}])
 
     def test_normalizes_quoted_and_constant_rows(self):
         destination = io.StringIO()

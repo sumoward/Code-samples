@@ -1,6 +1,7 @@
 """List hyperlinks and their text from one HTML page."""
 
 import argparse
+from email.message import Message
 from html.parser import HTMLParser
 from http.client import HTTPException
 import json
@@ -21,6 +22,29 @@ class HttpRedirects(HTTPRedirectHandler):
         if not is_web_url(newurl):
             raise URLError("redirect must use HTTP or HTTPS")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class MetaCharsetParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.charset = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "meta" or self.charset is not None:
+            return
+        attrs = dict(attrs)
+        charset = attrs.get("charset")
+        if not charset and (attrs.get("http-equiv") or "").lower() == "content-type":
+            headers = Message()
+            headers["Content-Type"] = attrs.get("content") or ""
+            charset = headers.get_content_charset()
+        if charset:
+            charset = charset.strip()
+            try:
+                b"x".decode(charset, errors="replace")
+            except LookupError:
+                return
+            self.charset = charset
 
 
 class LinkParser(HTMLParser):
@@ -70,7 +94,12 @@ def download(url):
         content = response.read(MAX_BYTES + 1)
         if len(content) > MAX_BYTES:
             raise ValueError("HTML exceeds the 2 MiB limit")
-        html = content.decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+        charset = response.headers.get_content_charset()
+        if charset is None:
+            parser = MetaCharsetParser()
+            parser.feed(content[:1024].decode("latin-1"))
+            charset = parser.charset
+        html = content.decode(charset or "utf-8", errors="replace")
         return parse_links(html, response.geturl())
 
 
