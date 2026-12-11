@@ -43,6 +43,13 @@ class PythonSamplesTest(unittest.TestCase):
         url = "https://example.com/"
         for content_type, meta, encoding in [
             ("text/html", '<meta charset="windows-1252">', "windows-1252"),
+            ("text/html; charset=iso-8859-1", "", "windows-1252"),
+            ("text/html", '<meta charset="LATIN1">', "windows-1252"),
+            (
+                "text/html",
+                '<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">',
+                "windows-1252",
+            ),
             (
                 "text/html",
                 '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">',
@@ -55,9 +62,9 @@ class PythonSamplesTest(unittest.TestCase):
                 response = build.return_value.open.return_value.__enter__.return_value
                 response.headers = Message()
                 response.headers["Content-Type"] = content_type
-                response.read.return_value = (meta + '<a href="/tea">Café</a>').encode(encoding)
+                response.read.return_value = (meta + '<a href="/tea">Café €</a>').encode(encoding)
                 response.geturl.return_value = url
-                self.assertEqual(download(url), [{"url": url + "tea", "text": "Café"}])
+                self.assertEqual(download(url), [{"url": url + "tea", "text": "Café €"}])
 
     def test_normalizes_quoted_and_constant_rows(self):
         destination = io.StringIO()

@@ -10,6 +10,16 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
 MAX_BYTES = 2 * 1024 * 1024
+WINDOWS_1252_LABELS = {
+    "ansi_x3.4-1968", "ascii", "cp1252", "cp819", "csisolatin1", "ibm819",
+    "iso-8859-1", "iso-ir-100", "iso8859-1", "iso88591", "iso_8859-1",
+    "iso_8859-1:1987", "l1", "latin1", "us-ascii", "windows-1252", "x-cp1252",
+}
+
+
+def normalize_html_charset(label):
+    label = label.strip().lower()
+    return "windows-1252" if label in WINDOWS_1252_LABELS else label
 
 
 def is_web_url(url):
@@ -39,7 +49,7 @@ class MetaCharsetParser(HTMLParser):
             headers["Content-Type"] = attrs.get("content") or ""
             charset = headers.get_content_charset()
         if charset:
-            charset = charset.strip()
+            charset = normalize_html_charset(charset)
             try:
                 b"x".decode(charset, errors="replace")
             except LookupError:
@@ -99,6 +109,8 @@ def download(url):
             parser = MetaCharsetParser()
             parser.feed(content[:1024].decode("latin-1"))
             charset = parser.charset
+        else:
+            charset = normalize_html_charset(charset)
         html = content.decode(charset or "utf-8", errors="replace")
         return parse_links(html, response.geturl())
 
