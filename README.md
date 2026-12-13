@@ -1,5 +1,7 @@
 # Code Samples
 
+[![Checks](https://github.com/sumoward/Code-samples/actions/workflows/checks.yml/badge.svg)](https://github.com/sumoward/Code-samples/actions/workflows/checks.yml)
+
 Brian Ward's computer science master's coursework, refreshed as standalone examples.
 No package installation or service credentials are needed once the language tools are installed.
 
