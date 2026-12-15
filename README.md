@@ -47,3 +47,11 @@ not remove it from Git history.
 
 There is no repository-wide license grant. The historical Daft connector
 identified its own license as [PHP License 3.01](https://www.php.net/license/3_01.txt).
+
+## Documentation
+
+- [Wiki](https://github.com/sumoward/Code-samples/wiki) — project notes and AI lessons learned.
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- Licence: no repository-wide licence grant — see the licence note above in this README.
